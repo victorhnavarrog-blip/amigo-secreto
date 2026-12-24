@@ -26,7 +26,7 @@ h1,.d{font-family:"Saira Extra Condensed",Impact,sans-serif;font-weight:800;text
 #intro p,#fin small{text-shadow:0 1px 3px #000,0 0 10px #000}#intro p{margin:0 0 16px;font-size:1.06rem;line-height:1.4;max-width:32ch}
 .tele{margin-top:44px;width:min(320px,80vw);background:#03041aee;border:2px solid #ffffff30;border-bottom:4px solid var(--lima);padding:10px 14px;display:flex;align-items:center;gap:14px;text-align:left}
 .tele svg{width:62px;flex:none}.tele small{font-size:.85rem;color:#b9c9bb;display:block;margin-bottom:5px}.tele .d{font-size:2.3rem;white-space:nowrap}
-#juego{justify-content:space-between}#pista{position:fixed;left:0;right:0;top:65%;margin:0;font-weight:600;text-shadow:0 2px 6px #000}
+#puerta{position:fixed;inset:0;z-index:8;width:100%;border:0;cursor:pointer;color:#fff;background:linear-gradient(#05061ff0,#05061fb0 60%,#05061f22);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font:600 1.05rem Saira,sans-serif}#puerta .d{font-size:min(17vw,110px);text-shadow:0 4px 0 #2f6bff,0 8px 0 #f0142f;animation:flota 1.6s ease-in-out infinite}#juego{justify-content:space-between}#pista{position:fixed;left:0;right:0;top:65%;margin:0;font-weight:600;text-shadow:0 2px 6px #000}
 #gol{justify-content:center;pointer-events:none}
 #gol .d{font-size:min(27vw,260px);color:#fff;text-shadow:0 5px 0 #2f6bff,0 11px 0 #f0142f,0 0 60px #ff7a1f;animation:golazo 1.5s cubic-bezier(.15,1.4,.4,1) both}
 @keyframes golazo{0%{transform:scale(.1) rotate(-14deg);opacity:0}25%{transform:scale(1.08) rotate(-5deg);opacity:1}80%{transform:scale(1) rotate(-5deg);opacity:1}100%{transform:scale(2.6) rotate(-5deg);opacity:0}}
@@ -40,7 +40,7 @@ h1,.d{font-family:"Saira Extra Condensed",Impact,sans-serif;font-weight:800;text
 </style></head><body>
 <canvas id="c" aria-hidden="true"></canvas>
 <button id="son" aria-label="Activar o silenciar sonido">🔊</button>
-<section class="capa" id="intro"><h1><span>Sorteo de los</span>súper ofendidos<em>del infierno</em><i>🔥🔥</i></h1><div id="yo"></div><div><p id="msg"></p><button class="btn" id="entrar">Salir a la cancha</button></div></section>
+<button id="puerta"><span class="d">Toca para entrar<br>al infierno</span><small>🔊 Con sonido es mejor</small></button><section class="capa" id="intro"><h1><span>Sorteo de los</span>súper ofendidos<em>del infierno</em><i>🔥🔥</i></h1><div id="yo"></div><div><p id="msg"></p><button class="btn" id="entrar">Salir a la cancha</button></div></section>
 <section class="capa" id="juego" hidden><div class="tele"><span id="tesc"></span><span><small>¿Quién te toca?</small><span class="d" id="tnom"></span></span></div><div><p id="pista">Toca el arco para elegir el ángulo</p><button class="btn" id="patear">Patear</button></div></section>
 <section class="capa" id="gol" hidden><div class="d">¡Gooool!</div></section>
 <section class="capa" id="fin" hidden aria-live="polite"><p>Le regalas una<br>camiseta retro a</p><div id="cam"></div><div><div class="d" id="quien"></div><small id="club"></small><button class="btn sec" id="otra">Repetir el gol</button></div></section>
@@ -68,16 +68,50 @@ return`<svg viewBox="0 0 300 320" role="img" aria-label="Camiseta de ${n}"><defs
 <g font-family="Saira Extra Condensed,Impact" font-weight="800" text-anchor="middle" fill="${k.t}" stroke="${k.o}" paint-order="stroke" stroke-linejoin="round"><text x="150" y="98" font-size="40" stroke-width="9" letter-spacing="2">${txt}</text><text x="150" y="236" font-size="158" stroke-width="16">${k.n}</text></g></svg>`}
 
 /* Sonido */
+const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext,SR=44100,snd={};
+const hz=m=>440*2**((m-69)/12);
+async function render(seg,fn){const o=new OC(1,Math.ceil(SR*seg),SR);fn(o);const b=await o.startRendering(),d=b.getChannelData(0);let p=0;for(const v of d)p=Math.max(p,Math.abs(v));for(let i=0;i<d.length;i++)d[i]*=.9/p;return b}
+function blanco(o){const b=o.createBuffer(1,SR,SR),d=b.getChannelData(0);for(let i=0;i<SR;i++)d[i]=R()*2-1;return b}
+function filtro(o,t,f,q,g,dst){const n=o.createBiquadFilter(),a=o.createGain();n.type=t;n.frequency.value=f;n.Q.value=q;a.gain.value=g;n.connect(a).connect(dst);return n}
+// garganta: tres formantes que dan la vocal
+function boca(o,F,dst){const e=o.createGain();F.forEach(([f,q,g])=>e.connect(filtro(o,"bandpass",f,q,g,dst)));return e}
+const VO=[[520,5,1],[900,6,.75],[2600,7,.28]],VE=[[560,5,1],[1850,8,.5],[2700,8,.3]],VA=[[780,5,1],[1250,6,.7],[2700,7,.3]];
+function soplo(o,b,t,d,f,q,g,dst){const n=o.createBufferSource(),a=o.createGain();n.buffer=b;n.loop=true;a.gain.setValueAtTime(g,t);a.gain.exponentialRampToValueAtTime(.0005,t+d);n.connect(filtro(o,"bandpass",f,q,1,a));a.connect(dst);n.start(t,R()*.8);n.stop(t+d)}
+const hacerGol=()=>render(5.500,o=>{const S=o.createGain();S.connect(o.destination);const bl=blanco(o);
+const bocas=[...Array(9)].map((_,i)=>boca(o,(i<6?VO:i<8?VE:VA).map(([f,q,g])=>[f*(.9+R()*.25),q,g]),S));
+for(let i=0;i<64;i++){const agudo=i%4==0,f=(agudo?300+R()*170:135+R()*125),t=R()*R()*.35,d=2.600+R()*2,v=o.createOscillator(),g=o.createGain(),vi=o.createOscillator(),vg=o.createGain();v.type="sawtooth";
+v.frequency.setValueAtTime(f*.72,t);v.frequency.exponentialRampToValueAtTime(f*(1.080+R()*.12),t+.2+R()*.15);v.frequency.linearRampToValueAtTime(f,t+d*.6);v.frequency.exponentialRampToValueAtTime(f*.68,t+d);
+vi.frequency.value=4.500+R()*3;vg.gain.value=f*(.012+R()*.02);vi.connect(vg).connect(v.frequency);
+const a=.5+R()*.6;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a,t+.07);for(let k=.3;k<d-.5;k+=.12+R()*.15)g.gain.linearRampToValueAtTime(a*(.65+R()*.5),t+k);g.gain.linearRampToValueAtTime(0,t+d);
+v.connect(g).connect(bocas[i%9]);v.start(t);vi.start(t);v.stop(t+d);vi.stop(t+d)}
+for(let i=0;i<190;i++){const t=.5+R()*4.600;soplo(o,bl,t,.035+R()*.03,1100+R()*1300,1.500,.9*Math.min(1,(5.400-t)/2),S)}
+for(let i=0;i<7;i++){const t=.4+R()*3,v=o.createOscillator(),g=o.createGain(),f=2300+R()*900;v.frequency.setValueAtTime(f*.8,t);v.frequency.linearRampToValueAtTime(f,t+.12);v.frequency.linearRampToValueAtTime(f*.85,t+.45);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.13,t+.05);g.gain.linearRampToValueAtTime(0,t+.5);v.connect(g).connect(S);v.start(t);v.stop(t+.5)}});
+// murmullo: muchas personas hablando en sílabas
+const hacerGente=()=>render(6,o=>{for(let i=0;i<40;i++){const v=o.createOscillator(),g=o.createGain(),f=110+R()*170;v.type="sawtooth";g.gain.value=0;let t=.02+R()*.4;while(t<5.600){const d=.1+R()*.2;v.frequency.setValueAtTime(f*(.85+R()*.4),t);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.3+R()*.7,t+d*.3);g.gain.linearRampToValueAtTime(0,t+d);t+=d+(R()<.2?R()*.6:.02)}v.connect(g).connect(boca(o,[VO,VE,VA][i%3].map(([a,q,k])=>[a*(.9+R()*.25),q,k]),o.destination));v.start()}});
+// himno retro original, estilo consola de 16 bits
+const BPM=132,OCT=30/BPM;
+const hacerHimno=()=>render(OCT*64,o=>{const S=o.createGain();S.connect(o.destination);const bl=blanco(o);
+const nota=(m,t,d,g,tipo,det=0)=>{const v=o.createOscillator(),a=o.createGain();v.type=tipo;v.frequency.value=hz(m);v.detune.value=det;a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(g,t+.008);a.gain.linearRampToValueAtTime(g*.6,t+Math.min(d*.5,.12));a.gain.setValueAtTime(g*.6,t+d*.8);a.gain.linearRampToValueAtTime(0,t+d*.97);v.connect(a).connect(S);v.start(t);v.stop(t+d)};
+const M="74 0 79 79 - 81 83 - 81 - 78 74 - 0 74 76 79 - - 78 76 - 71 - 72 - 76 79 - - 76 78 74 0 79 79 - 81 83 - 86 - 84 81 - 0 81 83 84 - 83 81 - 79 78 81 79 - 79 79 79 - 0 0".split(" ");
+M.forEach((n,i)=>{if(n=="-"||n=="0")return;let l=1;while(M[i+l]=="-")l++;nota(+n,i*OCT,l*OCT,.2,"square");nota(+n,i*OCT,l*OCT,.13,"sawtooth",9);nota(+n-12,i*OCT,l*OCT,.09,"sawtooth",-8)});
+const A=[[55,59,62],[54,57,62],[55,59,64],[55,60,64],[55,59,62],[54,57,62],[55,60,64],[55,59,62]],B=[43,38,40,36,43,38,36,43];
+for(let c=0;c<8;c++)for(let i=0;i<8;i++){const t=(c*8+i)*OCT;let ac=A[c],b=B[c];if(c==6&&i>3){ac=[54,57,62];b=38}
+nota(b+(i%2?12:0),t,OCT*.85,.3,"triangle");if([1,3,4,6].includes(i))ac.forEach(n=>nota(n+12,t,OCT*.45,.055,"square"));
+if(i%4==0||i==3){const v=o.createOscillator(),a=o.createGain();v.frequency.setValueAtTime(170,t);v.frequency.exponentialRampToValueAtTime(48,t+.12);a.gain.setValueAtTime(.7,t);a.gain.exponentialRampToValueAtTime(.001,t+.18);v.connect(a).connect(S);v.start(t);v.stop(t+.2)}
+if(i%4==2){soplo(o,bl,t,.14,1900,.7,.75,S);soplo(o,bl,t+.012,.07,1200,2,.7,S)}if(c%4==3&&i>5)soplo(o,bl,t+OCT/2,.09,1900,.7,.5,S);soplo(o,bl,t,.035,8000,1,i%2?.35:.2,S)}});
+const listos=OC?Promise.all([hacerHimno().then(b=>snd.himno=b),hacerGol().then(b=>snd.gol=b),hacerGente().then(b=>snd.gente=b)]).catch(()=>{}):Promise.resolve();
+function toca(n,v,en=0,loop=false){if(!ac||!snd[n])return;const q=ac.createBufferSource(),g=ac.createGain();q.buffer=snd[n];q.loop=loop;g.gain.value=v;q.connect(g).connect(sal);q.start(ac.currentTime+en);return{q,g}}
+let mus,quiere=0;function musica(v){quiere=v;if(mus&&!v){const m=mus;mus=null;m.g.gain.setTargetAtTime(0,ac.currentTime,.12);m.q.stop(ac.currentTime+.7)}else if(mus)mus.g.gain.setTargetAtTime(v,ac.currentTime,.2);else if(v)listos.then(()=>{if(quiere&&!mus)mus=toca("himno",quiere,.03,true)})}
 let ac,pub,sal,ruido,mudo=false,ritmo;
 function audio(){if(ac)return;try{if(navigator.audioSession)navigator.audioSession.type="playback";ac=new(window.AudioContext||webkitAudioContext)();sal=ac.createGain();const co=ac.createDynamicsCompressor();sal.connect(co).connect(ac.destination);
 ruido=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate);const d=ruido.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=l*.94+(R()*2-1)*.06;d[i]=l*5}
-const s=ac.createBufferSource(),f=ac.createBiquadFilter();s.buffer=ruido;s.loop=true;f.type="bandpass";f.frequency.value=900;f.Q.value=.45;pub=ac.createGain();pub.gain.value=0;s.connect(f).connect(pub).connect(sal);s.start()}catch(e){ac=null}}
+pub=ac.createGain();pub.gain.value=0;pub.connect(sal);listos.then(()=>{if(!snd.gente)return;for(const[r0,of]of[[1,0],[.87,2.300]]){const q=ac.createBufferSource();q.buffer=snd.gente;q.loop=true;q.playbackRate.value=r0;q.connect(pub);q.start(0,of)}})}catch(e){ac=null}}
 const nivel=(v,t)=>{if(ac)pub.gain.setTargetAtTime(v,ac.currentTime,t)};
 function tono(f0,f1,d,v,tipo,en=0){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+en;o.type=tipo;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.setValueAtTime(v,t+d*.55);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(sal);o.start(t);o.stop(t+d+.02)}
 function golpeR(d,v,fr,en=0){if(!ac)return;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime+en;s.buffer=ruido;f.type="lowpass";f.frequency.value=fr;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(f).connect(g).connect(sal);s.start(t,R()*2);s.stop(t+d)}
 const bombo=en=>{tono(190,85,.17,.55,"triangle",en);golpeR(.09,.6,1800,en)};
 function tambores(si){clearInterval(ritmo);if(!si)return;const c=()=>[0,.4,.8,1,1.200].forEach(bombo);c();ritmo=setInterval(c,1900)}
-function bocina(){for(const q of[233,294,349,466])tono(q,q*.99,1.700,.13,"sawtooth",.05);golpeR(1.600,2.200,900);[523,659,784,1047].forEach((q,i)=>tono(q,q,i==3?.7:.17,.2,"square",1.900+i*.17))}
+function bocina(){toca("gol",1);toca("gol",.45,.9);for(const q of[233,294,349,466])tono(q,q*.99,1.100,.045,"sawtooth",.1);golpeR(.45,1.300,500)}
 $("son").onclick=()=>{mudo=!mudo;$("son").textContent=mudo?"🔇":"🔊";if(sal)sal.gain.value=mudo?0:1};
 
 /* Escena */
@@ -155,18 +189,18 @@ sacude*=.9;x.save();if(!calmo)x.translate((R()-.5)*sacude,(R()-.5)*sacude);estad
 let yo,to,otros,giro,relojes=[];const luego=(fn,ms)=>relojes.push(setTimeout(fn,ms));
 const ver=(...ids)=>["intro","juego","gol","fin"].forEach(i=>$(i).hidden=!ids.includes(i));
 function pantalla(n){$("tesc").innerHTML=escudo(n);$("tnom").textContent=n}
-function penal(){relojes.forEach(clearTimeout);relojes=[];Object.assign(bal,{x:0,y:.24,z:5,g:0});cz=0;golpe=0;fiesta=0;part=[];cintas=[];estado="listo";ver("juego");$("patear").hidden=$("pista").hidden=false;let i=0;clearInterval(giro);giro=setInterval(()=>pantalla(otros[i++%otros.length]),130);pantalla(otros[0]);audio();if(ac)ac.resume();nivel(.5,.3);tono(2350,2200,.22,.22,"square");tono(2350,2100,.6,.22,"square",.3);tambores(true)}
-function patear(X,Y){if(estado!="listo")return;mira=X===undefined?{x:(R()<.5?-1:1)*(1.900+R()),y:.8+R()*1.100}:{x:X,y:Y};estado="vuelo";t0=T;$("patear").hidden=$("pista").hidden=true;tambores(false);bombo(0);golpeR(.8,1.200,3000);nivel(.15,.15);if(!calmo){const p=P(0,.3,5);rayo(p[0]+W*.2,-10,p[0],p[1])}}
-function entro(){estado="red";golpe=T;fiesta=1;sacude=22;nivel(2.600,.08);bocina();luego(()=>nivel(.9,1.500),3800);clearInterval(giro);ver("gol");celebra(calmo?0:110);if(navigator.vibrate)navigator.vibrate([90,50,200]);
+function penal(){relojes.forEach(clearTimeout);relojes=[];Object.assign(bal,{x:0,y:.24,z:5,g:0});cz=0;golpe=0;fiesta=0;part=[];cintas=[];estado="listo";ver("juego");$("patear").hidden=$("pista").hidden=false;let i=0;clearInterval(giro);giro=setInterval(()=>pantalla(otros[i++%otros.length]),130);pantalla(otros[0]);audio();if(ac)ac.resume();musica(0);nivel(.22,.3);tono(2350,2200,.22,.22,"square");tono(2350,2100,.6,.22,"square",.3);tambores(true)}
+function patear(X,Y){if(estado!="listo")return;mira=X===undefined?{x:(R()<.5?-1:1)*(1.900+R()),y:.8+R()*1.100}:{x:X,y:Y};estado="vuelo";t0=T;$("patear").hidden=$("pista").hidden=true;tambores(false);bombo(0);golpeR(.8,1.200,3000);nivel(.08,.1);if(!calmo){const p=P(0,.3,5);rayo(p[0]+W*.2,-10,p[0],p[1])}}
+function entro(){estado="red";golpe=T;fiesta=1;sacude=22;nivel(.5,.08);bocina();luego(()=>nivel(.2,1.500),4500);luego(()=>musica(.42),3300);clearInterval(giro);ver("gol");celebra(calmo?0:110);if(navigator.vibrate)navigator.vibrate([90,50,200]);
 luego(()=>{$("cam").innerHTML=camiseta(to);$("quien").textContent=to==="Prueba"?"Tu amigo":to;$("club").textContent=to==="Prueba"?"Aquí saldrá el nombre real":C[to].club;ver("fin");if(!calmo)celebra(90)},1500);if(!calmo)luego(()=>celebra(60),3000)}
-$("entrar").onclick=penal;$("patear").onclick=()=>patear();$("otra").onclick=penal;
+$("puerta").onclick=()=>{audio();if(ac)ac.resume();$("puerta").hidden=true;musica(.6)};$("entrar").onclick=penal;$("patear").onclick=()=>patear();$("otra").onclick=penal;
 $("juego").style.pointerEvents="none";cv.onclick=e=>{const s=f/(GZ-cz),X=(e.clientX-W/2)/s,Y=2-(e.clientY-hy)/s;if(Math.abs(X)<GW+.4&&Y>-.4&&Y<GH+.4){const c=Math.max(-3.200,Math.min(3.200,X));patear(Math.abs(c)<.3?.3:c,Math.max(.35,Math.min(2.050,Y)))}};
 const sha=async s=>new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)));
 async function abrir(){const t=location.hash.slice(1);
 if(DEMO||t==="demo"){yo="Demo";to="Prueba";otros=["Claudio","Lucho","Cristian","Vitoco"];$("yo").innerHTML=camiseta("Prueba");$("msg").textContent="Esta es una demostración. No muestra el resultado de nadie."}
 else{const id=t&&[...await sha("id"+t)].map(b=>b.toString(16).padStart(2,"0")).join(""),h=D[id];
-if(!h){$("yo").innerHTML=camiseta("Prueba");$("msg").textContent="Para jugar, abre tu link personal completo.";$("entrar").hidden=true;return}
-const k=await sha("k"+t);[yo,to]=JSON.parse(new TextDecoder().decode(k.map((b,i)=>b^parseInt(h.substr(i*2,2),16))));otros=Object.keys(C).filter(n=>n!==yo&&n!=="Prueba");$("yo").innerHTML=camiseta(yo);$("msg").innerHTML=`<b>${yo}</b>, tienes un penal pendiente. Patea y descubre a quién le regalas, sin nadie mirando. 🔊 Sube el volumen.`}}
+if(!h){$("yo").innerHTML=camiseta("Prueba");$("msg").textContent="Para jugar, abre tu link personal completo.";$("entrar").hidden=$("puerta").hidden=true;return}
+const k=await sha("k"+t);[yo,to]=JSON.parse(new TextDecoder().decode(k.map((b,i)=>b^parseInt(h.substr(i*2,2),16))));otros=Object.keys(C).filter(n=>n!==yo&&n!=="Prueba");$("yo").innerHTML=camiseta(yo);$("msg").innerHTML=`<b>${yo}</b>, tienes un penal pendiente. Patea y descubre a quién le regalas, sin nadie mirando.`}}
 addEventListener("hashchange",()=>location.reload());
-medir();abrir();requestAnimationFrame(cuadro);if(document.fonts)document.fonts.ready.then(medir);
+document.addEventListener("visibilitychange",()=>{if(ac)document.hidden?ac.suspend():ac.resume()});medir();abrir();requestAnimationFrame(cuadro);if(document.fonts)document.fonts.ready.then(medir);
 </script></body></html>
