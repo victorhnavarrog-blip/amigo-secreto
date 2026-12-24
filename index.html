@@ -88,19 +88,11 @@ for(let i=0;i<190;i++){const t=.5+R()*4.600;soplo(o,bl,t,.035+R()*.03,1100+R()*1
 for(let i=0;i<7;i++){const t=.4+R()*3,v=o.createOscillator(),g=o.createGain(),f=2300+R()*900;v.frequency.setValueAtTime(f*.8,t);v.frequency.linearRampToValueAtTime(f,t+.12);v.frequency.linearRampToValueAtTime(f*.85,t+.45);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.13,t+.05);g.gain.linearRampToValueAtTime(0,t+.5);v.connect(g).connect(S);v.start(t);v.stop(t+.5)}});
 // murmullo: muchas personas hablando en sílabas
 const hacerGente=()=>render(6,o=>{for(let i=0;i<40;i++){const v=o.createOscillator(),g=o.createGain(),f=110+R()*170;v.type="sawtooth";g.gain.value=0;let t=.02+R()*.4;while(t<5.600){const d=.1+R()*.2;v.frequency.setValueAtTime(f*(.85+R()*.4),t);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.3+R()*.7,t+d*.3);g.gain.linearRampToValueAtTime(0,t+d);t+=d+(R()<.2?R()*.6:.02)}v.connect(g).connect(boca(o,[VO,VE,VA][i%3].map(([a,q,k])=>[a*(.9+R()*.25),q,k]),o.destination));v.start()}});
-// himno retro original, estilo consola de 16 bits
-const BPM=132,OCT=30/BPM;
-const hacerHimno=()=>render(OCT*64,o=>{const S=o.createGain();S.connect(o.destination);const bl=blanco(o);
-const nota=(m,t,d,g,tipo,det=0)=>{const v=o.createOscillator(),a=o.createGain();v.type=tipo;v.frequency.value=hz(m);v.detune.value=det;a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(g,t+.008);a.gain.linearRampToValueAtTime(g*.6,t+Math.min(d*.5,.12));a.gain.setValueAtTime(g*.6,t+d*.8);a.gain.linearRampToValueAtTime(0,t+d*.97);v.connect(a).connect(S);v.start(t);v.stop(t+d)};
-const M="74 0 79 79 - 81 83 - 81 - 78 74 - 0 74 76 79 - - 78 76 - 71 - 72 - 76 79 - - 76 78 74 0 79 79 - 81 83 - 86 - 84 81 - 0 81 83 84 - 83 81 - 79 78 81 79 - 79 79 79 - 0 0".split(" ");
-M.forEach((n,i)=>{if(n=="-"||n=="0")return;let l=1;while(M[i+l]=="-")l++;nota(+n,i*OCT,l*OCT,.2,"square");nota(+n,i*OCT,l*OCT,.13,"sawtooth",9);nota(+n-12,i*OCT,l*OCT,.09,"sawtooth",-8)});
-const A=[[55,59,62],[54,57,62],[55,59,64],[55,60,64],[55,59,62],[54,57,62],[55,60,64],[55,59,62]],B=[43,38,40,36,43,38,36,43];
-for(let c=0;c<8;c++)for(let i=0;i<8;i++){const t=(c*8+i)*OCT;let ac=A[c],b=B[c];if(c==6&&i>3){ac=[54,57,62];b=38}
-nota(b+(i%2?12:0),t,OCT*.85,.3,"triangle");if([1,3,4,6].includes(i))ac.forEach(n=>nota(n+12,t,OCT*.45,.055,"square"));
-if(i%4==0||i==3){const v=o.createOscillator(),a=o.createGain();v.frequency.setValueAtTime(170,t);v.frequency.exponentialRampToValueAtTime(48,t+.12);a.gain.setValueAtTime(.7,t);a.gain.exponentialRampToValueAtTime(.001,t+.18);v.connect(a).connect(S);v.start(t);v.stop(t+.2)}
-if(i%4==2){soplo(o,bl,t,.14,1900,.7,.75,S);soplo(o,bl,t+.012,.07,1200,2,.7,S)}if(c%4==3&&i>5)soplo(o,bl,t+OCT/2,.09,1900,.7,.5,S);soplo(o,bl,t,.035,8000,1,i%2?.35:.2,S)}});
-const listos=OC?Promise.all([hacerHimno().then(b=>snd.himno=b),hacerGol().then(b=>snd.gol=b),hacerGente().then(b=>snd.gente=b)]).catch(()=>{}):Promise.resolve();
-function toca(n,v,en=0,loop=false){if(!ac||!snd[n])return;const q=ac.createBufferSource(),g=ac.createGain();q.buffer=snd[n];q.loop=loop;g.gain.value=v;q.connect(g).connect(sal);q.start(ac.currentTime+en);return{q,g}}
+// canción de cancha original: batucada, coro y trompetas
+const LARGO=33.10344671201814;
+const traerCancion=()=>fetch("cancion.mp3").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((si,no)=>new OC(1,1,SR).decodeAudioData(b,si,no))).then(b=>snd.himno=b).catch(()=>{});
+const listos=OC?Promise.all([traerCancion(),hacerGol().then(b=>snd.gol=b),hacerGente().then(b=>snd.gente=b)]).catch(()=>{}):Promise.resolve();
+function toca(n,v,en=0,loop=false){if(!ac||!snd[n])return;const q=ac.createBufferSource(),g=ac.createGain();q.buffer=snd[n];q.loop=loop;if(loop){q.loopStart=.2;q.loopEnd=.2+LARGO}g.gain.value=v;q.connect(g).connect(sal);q.start(ac.currentTime+en);return{q,g}}
 let mus,quiere=0;function musica(v){quiere=v;if(mus&&!v){const m=mus;mus=null;m.g.gain.setTargetAtTime(0,ac.currentTime,.12);m.q.stop(ac.currentTime+.7)}else if(mus)mus.g.gain.setTargetAtTime(v,ac.currentTime,.2);else if(v)listos.then(()=>{if(quiere&&!mus)mus=toca("himno",quiere,.03,true)})}
 let ac,pub,sal,ruido,mudo=false,ritmo;
 function audio(){if(ac)return;try{if(navigator.audioSession)navigator.audioSession.type="playback";ac=new(window.AudioContext||webkitAudioContext)();sal=ac.createGain();const co=ac.createDynamicsCompressor();sal.connect(co).connect(ac.destination);
