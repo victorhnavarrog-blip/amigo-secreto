@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Amigo secreto retro ⚽</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;justify-content:center;padding:16px;font-family:system-ui,sans-serif;color:#fff;text-align:center;background:radial-gradient(circle at 50% 0,#ffffff30,transparent 55%),repeating-linear-gradient(180deg,#227a46 0 60px,#1d6b3d 60px 120px)}
+main{width:100%;max-width:380px}
+.marcador{background:#111;border:3px solid #f4c542;border-radius:12px;padding:12px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#f4c542;font-size:1.25rem}
+p{font-size:1.1rem;line-height:1.4}
+.rueda{position:relative;width:min(300px,82vw);aspect-ratio:1;margin:28px auto 16px}
+canvas{width:100%;height:100%;border-radius:50%;border:8px solid #fff;box-shadow:0 8px 24px #0008;transition:transform 5s cubic-bezier(.12,.7,.1,1)}
+.punta{position:absolute;top:-10px;left:50%;margin-left:-16px;border:16px solid transparent;border-top:30px solid #f4c542;z-index:2}
+.balon{position:absolute;inset:0;margin:auto;width:72px;height:72px;display:flex;align-items:center;justify-content:center;font-size:58px;background:#fff;border-radius:50%;z-index:1}
+button{width:100%;padding:16px;font-size:1.15rem;font-weight:900;border:0;border-radius:40px;background:#f4c542;color:#111;text-transform:uppercase;cursor:pointer}
+button:disabled{opacity:.5}
+.carta{display:none;margin-top:8px;padding:16px;border-radius:14px;background:#ffffff;color:#2b2118;animation:gol .6s}
+.carta b{display:block;font-size:2.2rem;color:#0f4d2e;text-transform:uppercase}
+@keyframes gol{from{transform:scale(.3);opacity:0}70%{transform:scale(1.08)}}
+.conf{position:fixed;top:-30px;font-size:24px;animation:cae 3s linear forwards;pointer-events:none}
+@keyframes cae{to{transform:translateY(110vh) rotate(540deg)}}
+</style></head><body><main>
+<div class="marcador">Amigo secreto retro</div>
+<p id="msg">Abre esta página con tu link personal.</p>
+<div id="juego" hidden><div class="rueda"><div class="punta"></div><canvas width="600" height="600"></canvas><div class="balon">⚽</div></div>
+<button id="b">¡Patear la ruleta!</button><div class="carta" id="carta">⚽ ¡GOOOL! Le regalas una camiseta a<b id="quien"></b></div></div>
+</main>
+<script>
+const P=["Claudio","Lucho","Cristian","Vitoco"],D={"fc7a4414b690849400f7ba74debc326ba2373b32f660737209d6325a335de361": "d70ebd90ee47e843983248dd8835d750aa7738a17998c313cd694366615594d5", "91bda86d28131db0321c8d6f80badd3d154f0f0838e571b996bafe5cb7916431": "30b251e824227a97102aeaba661ab2bd5e5397b9f39659fda53a430c27d57458", "84a4a1ef7e29c8b5f58cc033c800ce7bf8591ae233a547601d7061430db83553": "d2951f310755419b102fe0cfad2a9c59c8a514edc946a6b0acf01c57091c35b4", "d4609bf5394d33a50065b2b2b9dcafe8e2d66a58a2e75a46ba1312bf247c9e32": "41947d197566a1ea82d096cb825c35f1d832fe5c10d3a0aa5881f2906104966f"},$=i=>document.getElementById(i);
+const sha=async s=>new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)));
+function pinta(c,n){const x=c.getContext("2d"),a=2*Math.PI/6,col=["#0f4d2e","#ffffff","#f4c542"];
+for(let i=0;i<6;i++){x.beginPath();x.moveTo(300,300);x.arc(300,300,300,i*a,(i+1)*a);x.fillStyle=col[i%3];x.fill();
+x.save();x.translate(300,300);x.rotate((i+.5)*a);x.fillStyle=i%3==0?"#fff":"#111";x.font="900 36px system-ui";x.textAlign="right";x.textBaseline="middle";x.fillText(n[i%3],280,0);x.restore()}}
+async function go(){const t=location.hash.slice(1),id=[...await sha("id"+t)].map(b=>b.toString(16).padStart(2,"0")).join(""),h=D[id];if(!h)return;
+const k=await sha("k"+t),[yo,to]=JSON.parse(new TextDecoder().decode(k.map((b,i)=>b^parseInt(h.substr(i*2,2),16))));
+const n=P.filter(p=>p!==yo),c=document.querySelector("canvas");pinta(c,n);$("juego").hidden=false;
+$("msg").innerHTML="Hola <b>"+yo+"</b>, patea cuando nadie esté mirando 👀";
+$("b").onclick=()=>{$("b").disabled=true;const i=n.indexOf(to)+3*(Math.random()<.5);
+c.style.transform="rotate("+(360*6+270-(i*60+30))+"deg)";
+setTimeout(()=>{$("b").hidden=true;$("carta").style.display="block";$("quien").textContent=to;
+for(let j=0;j<30;j++){const s=document.createElement("span");s.className="conf";s.textContent=["⚽","🏆","👕"][j%3];s.style.left=Math.random()*95+"vw";s.style.animationDelay=Math.random()+"s";document.body.appendChild(s);setTimeout(()=>s.remove(),4500)}
+$("carta").scrollIntoView({behavior:"smooth"})},5100)}}
+addEventListener("hashchange",()=>location.reload());go();
+</script></body></html>
